@@ -38,7 +38,10 @@ export function GameHud({ phase, score, charge, muted, onPause, onToggleMuted }:
       <div className={`charge-cluster ${charging ? 'is-active' : ''}`}>
         <span className="charge-label">{charging ? '蓄力中…' : '蓄力'}</span>
         <div className="charge-track">
-          <div className="charge-fill" style={{ height: `${Math.max(charge * 100, 4)}%` }} />
+          <div
+            className="charge-fill"
+            style={charging ? undefined : { height: `${Math.max(charge * 100, 4)}%` }}
+          />
           <div className="charge-bunny">兔</div>
         </div>
       </div>

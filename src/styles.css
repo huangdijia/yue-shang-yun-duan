@@ -74,6 +74,8 @@ button {
 
 .game-canvas canvas {
   display: block;
+  touch-action: none;
+  -webkit-touch-callout: none;
 }
 
 .hud {
@@ -275,10 +277,16 @@ button {
   left: 3px;
   right: 3px;
   bottom: 3px;
+  height: 4%;
   min-height: 5px;
   border-radius: 13px;
   background: linear-gradient(0deg, #ffe65e 0%, #ffa94f 42%, #ff7161 78%, #dc4a61 100%);
   transition: height 40ms linear;
+}
+
+.charge-cluster.is-active .charge-fill {
+  height: 100%;
+  transition: height 1080ms linear 120ms;
 }
 
 .charge-bunny {

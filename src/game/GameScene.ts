@@ -62,11 +62,13 @@ export class GameScene extends Phaser.Scene {
   private targetPlatform!: RenderedPlatform;
   private previewPlatform!: RenderedPlatform;
   private chargeStartedAt = 0;
+  private activePointerId: number | null = null;
   private playerBaseWidth = 0;
   private playerBaseHeight = 0;
   private nextPlatformId = 1;
   private assetErrors: string[] = [];
   private unsubscribeCommand: (() => void) | null = null;
+  private unsubscribeInput: (() => void) | null = null;
 
   constructor(bridge: GameBridge, audio: AudioEngine) {
     super('main');
@@ -115,8 +117,7 @@ export class GameScene extends Phaser.Scene {
     this.player.setOrigin(0.5, 0.92).setDepth(1000);
     this.setPlayerState('idle');
 
-    this.input.on(Phaser.Input.Events.POINTER_DOWN, this.beginCharge, this);
-    this.input.on(Phaser.Input.Events.POINTER_UP, this.releaseCharge, this);
+    this.bindCanvasInput();
     this.input.keyboard?.on('keydown-SPACE', this.beginCharge, this);
     this.input.keyboard?.on('keyup-SPACE', this.releaseCharge, this);
 
@@ -124,6 +125,8 @@ export class GameScene extends Phaser.Scene {
     this.events.once(Phaser.Scenes.Events.SHUTDOWN, () => {
       this.unsubscribeCommand?.();
       this.unsubscribeCommand = null;
+      this.unsubscribeInput?.();
+      this.unsubscribeInput = null;
     });
 
     this.bridge.emit('scoreChanged', this.scoreState);
@@ -134,7 +137,7 @@ export class GameScene extends Phaser.Scene {
 
   update(time: number): void {
     if (this.phase !== 'charging') return;
-    const elapsed = time - this.chargeStartedAt;
+    const elapsed = performance.now() - this.chargeStartedAt;
     const power = chargeToPower(elapsed);
     this.bridge.emit('chargeChanged', power);
     const pulse = Math.sin(time / 80) * 0.012;
@@ -177,7 +180,7 @@ export class GameScene extends Phaser.Scene {
   private beginCharge(): void {
     if (this.phase !== 'ready') return;
     void this.audio.unlock();
-    this.chargeStartedAt = this.time.now;
+    this.chargeStartedAt = performance.now();
     this.setPlayerState('charge');
     this.audio.play('charge');
     this.setPhase('charging');
@@ -185,10 +188,64 @@ export class GameScene extends Phaser.Scene {
 
   private releaseCharge(): void {
     if (this.phase !== 'charging') return;
-    const duration = this.time.now - this.chargeStartedAt;
+    const duration = performance.now() - this.chargeStartedAt;
     const power = chargeToPower(duration);
     this.bridge.emit('chargeChanged', power);
     this.performJump(power);
+  }
+
+  private bindCanvasInput(): void {
+    const canvas = this.game.canvas;
+    const preventContextMenu = (event: Event) => event.preventDefault();
+
+    if ('PointerEvent' in window) {
+      const onPointerDown = (event: PointerEvent) => {
+        if (!event.isPrimary || event.button !== 0) return;
+        event.preventDefault();
+        this.activePointerId = event.pointerId;
+        canvas.setPointerCapture?.(event.pointerId);
+        this.beginCharge();
+      };
+      const onPointerUp = (event: PointerEvent) => {
+        if (event.pointerId !== this.activePointerId) return;
+        event.preventDefault();
+        this.activePointerId = null;
+        this.releaseCharge();
+      };
+
+      canvas.addEventListener('pointerdown', onPointerDown, { passive: false });
+      canvas.addEventListener('pointerup', onPointerUp, { passive: false });
+      canvas.addEventListener('pointercancel', onPointerUp, { passive: false });
+      canvas.addEventListener('contextmenu', preventContextMenu);
+      this.unsubscribeInput = () => {
+        canvas.removeEventListener('pointerdown', onPointerDown);
+        canvas.removeEventListener('pointerup', onPointerUp);
+        canvas.removeEventListener('pointercancel', onPointerUp);
+        canvas.removeEventListener('contextmenu', preventContextMenu);
+      };
+      return;
+    }
+
+    const onTouchStart = (event: TouchEvent) => {
+      if (event.touches.length !== 1) return;
+      event.preventDefault();
+      this.beginCharge();
+    };
+    const onTouchEnd = (event: TouchEvent) => {
+      event.preventDefault();
+      this.releaseCharge();
+    };
+
+    canvas.addEventListener('touchstart', onTouchStart, { passive: false });
+    canvas.addEventListener('touchend', onTouchEnd, { passive: false });
+    canvas.addEventListener('touchcancel', onTouchEnd, { passive: false });
+    canvas.addEventListener('contextmenu', preventContextMenu);
+    this.unsubscribeInput = () => {
+      canvas.removeEventListener('touchstart', onTouchStart);
+      canvas.removeEventListener('touchend', onTouchEnd);
+      canvas.removeEventListener('touchcancel', onTouchEnd);
+      canvas.removeEventListener('contextmenu', preventContextMenu);
+    };
   }
 
   private performJump(power: number): void {
