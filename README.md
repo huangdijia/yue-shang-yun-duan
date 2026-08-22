@@ -2,7 +2,18 @@
 
 一款原创东方云海风格的移动端 H5 跳跃小游戏。长按蓄力，松手起跳，在莲花、鼓面、石台与云桥之间不断向上。
 
-![跃上云端桌面端预览](artifacts/preview-desktop-1280x800.jpg)
+## 游戏截图
+
+### 桌面端首页
+
+![跃上云端桌面端首页](output/playwright/readme/desktop-home.png)
+
+### 移动端状态
+
+<p align="center">
+  <img src="output/playwright/readme/mobile-charging.png" alt="移动端蓄力过程" width="45%" />
+  <img src="output/playwright/readme/mobile-game-over.png" alt="移动端本局结束页面" width="45%" />
+</p>
 
 ## 游戏特色
 
